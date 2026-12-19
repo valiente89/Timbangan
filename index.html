@@ -1,0 +1,887 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Timbangan Digital BLE</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px 14px 40px;
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #172033;
+}
+
+.container {
+    max-width: 600px;
+    margin: auto;
+}
+
+.header {
+    text-align: center;
+    margin: 12px 0 24px;
+}
+
+.header h2 {
+    margin: 0 0 6px;
+    font-size: 24px;
+}
+
+.header p {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.card {
+    background: white;
+    border-radius: 22px;
+    padding: 22px;
+    margin-bottom: 18px;
+    box-shadow: 0 5px 20px rgba(0,0,0,.06);
+}
+
+.weight-card {
+    background: #080d1c;
+    color: white;
+    text-align: center;
+    padding: 35px 15px;
+    border-radius: 22px;
+}
+
+.weight-label {
+    color: #94a3b8;
+    letter-spacing: 4px;
+    font-size: 14px;
+}
+
+.weight-value {
+    font-size: clamp(48px, 15vw, 76px);
+    font-weight: bold;
+    margin: 24px 0 5px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.weight-unit {
+    color: #22d3ee;
+    font-size: 27px;
+}
+
+.stability {
+    margin-top: 18px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #fbbf24;
+}
+
+.connection-info {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 14px;
+}
+
+.connection-info span:last-child {
+    font-weight: bold;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+button {
+    border: 0;
+    border-radius: 13px;
+    padding: 17px 12px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    color: white;
+}
+
+button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+.btn-connect {
+    width: 100%;
+    background: #1d4ed8;
+    margin-top: 20px;
+}
+
+.btn-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.btn-row button {
+    flex: 1;
+}
+
+.btn-tare {
+    background: #16a34a;
+}
+
+.btn-disconnect {
+    background: #dc2626;
+}
+
+.btn-save {
+    width: 100%;
+    background: #334155;
+    margin-top: 14px;
+}
+
+.history-title {
+    font-size: 18px;
+    margin: 0 0 15px;
+}
+
+.history-item {
+    padding: 13px 0;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+}
+
+.history-item strong {
+    color: #1d4ed8;
+}
+
+.history-item small {
+    color: #64748b;
+}
+
+.btn-clear {
+    background: #64748b;
+    width: 100%;
+    margin-top: 15px;
+    padding: 12px;
+    font-size: 13px;
+}
+
+.footer {
+    text-align: center;
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 25px;
+}
+
+@media(max-width: 380px) {
+    .card {
+        padding: 17px;
+    }
+
+    .btn-row {
+        gap: 8px;
+    }
+
+    button {
+        font-size: 13px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h2>TIMBANGAN DIGITAL</h2>
+        <p>ESP32-C3 • HX711 • Bluetooth Low Energy</p>
+    </div>
+
+    <div class="card">
+
+        <div class="weight-card">
+            <div class="weight-label">BERAT TERUKUR</div>
+
+            <div class="weight-value" id="weight">0.00</div>
+
+            <div class="weight-unit">GRAM (g)</div>
+
+            <div class="stability" id="stability">
+                MENUNGGU DATA
+            </div>
+        </div>
+
+        <div class="connection-info">
+            <span>Status Bluetooth</span>
+            <span id="connectionStatus">Terputus</span>
+        </div>
+
+        <div class="connection-info">
+            <span>Nama Perangkat</span>
+            <span id="deviceName">-</span>
+        </div>
+
+        <div class="connection-info">
+            <span>Update Terakhir</span>
+            <span id="lastUpdate">-</span>
+        </div>
+
+        <button
+            class="btn-connect"
+            id="connectButton"
+            onclick="connectScale()">
+            HUBUNGKAN TIMBANGAN
+        </button>
+
+        <div class="btn-row">
+
+            <button
+                class="btn-tare"
+                id="tareButton"
+                onclick="tareScale()"
+                disabled>
+                TARE / NOLKAN
+            </button>
+
+            <button
+                class="btn-disconnect"
+                id="disconnectButton"
+                onclick="disconnectScale()"
+                disabled>
+                DISCONNECT
+            </button>
+
+        </div>
+
+        <button
+            class="btn-save"
+            id="saveButton"
+            onclick="saveWeight()"
+            disabled>
+            SIMPAN BERAT
+        </button>
+
+    </div>
+
+    <div class="card">
+
+        <h3 class="history-title">RIWAYAT PENIMBANGAN</h3>
+
+        <div id="history">
+            <p style="color:#94a3b8;text-align:center">
+                Belum ada data penimbangan.
+            </p>
+        </div>
+
+        <button
+            class="btn-clear"
+            onclick="clearHistory()">
+            HAPUS RIWAYAT
+        </button>
+
+    </div>
+
+    <div class="footer">
+        Sistem Timbangan Digital Bluetooth BLE
+    </div>
+
+</div>
+
+<script>
+// ==========================================
+// KONFIGURASI BLE ESP32-C3
+// SESUAI PROGRAM TIMBANGAN_C3.INO
+// ==========================================
+
+const DEVICE_NAME = "Timbangan";
+
+const SERVICE_UUID =
+    "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+
+const WEIGHT_CHAR_UUID =
+    "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+const COMMAND_CHAR_UUID =
+    "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+
+// ==========================================
+// VARIABEL
+// ==========================================
+
+let bleDevice = null;
+let bleServer = null;
+let weightCharacteristic = null;
+let commandCharacteristic = null;
+
+let currentWeight = 0;
+let hasWeightData = false;
+
+let receiveBuffer = "";
+
+let weightSamples = [];
+let stable = false;
+
+const STABLE_TIME = 2000;
+const STABLE_TOLERANCE = 2;
+
+// ==========================================
+// ELEMEN HTML
+// ==========================================
+
+const weightElement =
+    document.getElementById("weight");
+
+const stabilityElement =
+    document.getElementById("stability");
+
+const connectionStatus =
+    document.getElementById("connectionStatus");
+
+const deviceNameElement =
+    document.getElementById("deviceName");
+
+const lastUpdateElement =
+    document.getElementById("lastUpdate");
+
+const connectButton =
+    document.getElementById("connectButton");
+
+const tareButton =
+    document.getElementById("tareButton");
+
+const disconnectButton =
+    document.getElementById("disconnectButton");
+
+const saveButton =
+    document.getElementById("saveButton");
+
+// ==========================================
+// CEK DUKUNGAN BLUETOOTH
+// ==========================================
+
+window.addEventListener("load", function() {
+
+    loadHistory();
+
+    if (!navigator.bluetooth) {
+        connectionStatus.textContent =
+            "BLE tidak didukung";
+
+        stabilityElement.textContent =
+            "GUNAKAN CHROME ANDROID";
+
+        connectButton.disabled = true;
+    }
+
+});
+
+// ==========================================
+// HUBUNGKAN TIMBANGAN
+// ==========================================
+
+async function connectScale() {
+
+    try {
+
+        if (!navigator.bluetooth) {
+            throw new Error(
+                "Browser tidak mendukung Web Bluetooth."
+            );
+        }
+
+        connectButton.disabled = true;
+
+        connectionStatus.textContent =
+            "Mencari perangkat...";
+
+        stabilityElement.textContent =
+            "MENCARI TIMBANGAN";
+
+        bleDevice = await navigator.bluetooth.requestDevice({
+
+            filters: [
+                { name: DEVICE_NAME }
+            ],
+
+            optionalServices: [
+                SERVICE_UUID
+            ]
+
+        });
+
+        bleDevice.addEventListener(
+            "gattserverdisconnected",
+            onDisconnected
+        );
+
+        deviceNameElement.textContent =
+            bleDevice.name || DEVICE_NAME;
+
+        connectionStatus.textContent =
+            "Menghubungkan...";
+
+        // Koneksi GATT
+        bleServer = await bleDevice.gatt.connect();
+
+        // Ambil Service NUS
+        const service =
+            await bleServer.getPrimaryService(SERVICE_UUID);
+
+        // Ambil Characteristic TX untuk menerima berat
+        weightCharacteristic =
+            await service.getCharacteristic(WEIGHT_CHAR_UUID);
+
+        // Ambil Characteristic RX untuk mengirim perintah
+        commandCharacteristic =
+            await service.getCharacteristic(COMMAND_CHAR_UUID);
+
+        // Aktifkan notifikasi berat
+        await weightCharacteristic.startNotifications();
+
+        weightCharacteristic.addEventListener(
+            "characteristicvaluechanged",
+            receiveWeight
+        );
+
+        connectionStatus.textContent =
+            "Terhubung";
+
+        stabilityElement.textContent =
+            "MENUNGGU DATA BERAT";
+
+        connectButton.textContent =
+            "TERHUBUNG";
+
+        tareButton.disabled = false;
+        disconnectButton.disabled = false;
+
+        weightSamples = [];
+        stable = false;
+        hasWeightData = false;
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert("Gagal menghubungkan Bluetooth:\n" + error.message);
+
+        connectionStatus.textContent =
+            "Gagal / Terputus";
+
+        stabilityElement.textContent =
+            "MENUNGGU KONEKSI";
+
+        connectButton.disabled = false;
+
+    }
+
+}
+
+// ==========================================
+// MENERIMA DATA DARI ESP32
+// ESP32 MENGIRIM DATA GRAM + NEWLINE
+// CONTOH: 123.4
+// ==========================================
+
+function receiveWeight(event) {
+
+    const value = event.target.value;
+
+    const decoder = new TextDecoder();
+
+    receiveBuffer += decoder.decode(
+        value,
+        { stream: true }
+    );
+
+    // Pisahkan pesan berdasarkan newline
+    const lines = receiveBuffer.split(/\r?\n/);
+
+    receiveBuffer = lines.pop();
+
+    for (const line of lines) {
+
+        const message = line.trim();
+
+        if (message.length === 0) {
+            continue;
+        }
+
+        processMessage(message);
+
+    }
+
+}
+
+// ==========================================
+// PROSES PESAN ESP32
+// ==========================================
+
+function processMessage(message) {
+
+    console.log("BLE:", message);
+
+    // Respons perintah TARE
+    if (message === "OK tare") {
+
+        stabilityElement.textContent =
+            "TIMBANGAN BERHASIL DI-NOLKAN";
+
+        currentWeight = 0;
+        weightElement.textContent = "0.00";
+
+        weightSamples = [];
+        stable = false;
+
+        return;
+    }
+
+    if (message.startsWith("ERR")) {
+
+        stabilityElement.textContent =
+            "PERINTAH: " + message;
+
+        return;
+    }
+
+    if (message === "OK kal") {
+
+        stabilityElement.textContent =
+            "KALIBRASI BERHASIL";
+
+        return;
+    }
+
+    // Pastikan pesan merupakan angka
+    const number = Number(message);
+
+    if (!Number.isFinite(number)) {
+        return;
+    }
+
+    currentWeight = number;
+    hasWeightData = true;
+
+    weightElement.textContent =
+        currentWeight.toFixed(2);
+
+    lastUpdateElement.textContent =
+        new Date().toLocaleTimeString("id-ID");
+
+    checkStability(currentWeight);
+
+}
+
+// ==========================================
+// DETEKSI BERAT STABIL
+// ==========================================
+
+function checkStability(weight) {
+
+    const now = Date.now();
+
+    weightSamples.push({
+        value: weight,
+        time: now
+    });
+
+    // Simpan sampel dalam 2 detik terakhir
+    weightSamples = weightSamples.filter(
+        sample => now - sample.time <= STABLE_TIME
+    );
+
+    if (weightSamples.length < 5) {
+
+        stable = false;
+
+        stabilityElement.textContent =
+            "MENUNGGU DATA STABIL";
+
+        saveButton.disabled = true;
+
+        return;
+    }
+
+    const values = weightSamples.map(
+        sample => sample.value
+    );
+
+    const minWeight = Math.min(...values);
+    const maxWeight = Math.max(...values);
+
+    const difference = maxWeight - minWeight;
+
+    if (difference <= STABLE_TOLERANCE) {
+
+        stable = true;
+
+        stabilityElement.textContent =
+            "BERAT STABIL";
+
+        stabilityElement.style.color =
+            "#4ade80";
+
+        saveButton.disabled = false;
+
+    } else {
+
+        stable = false;
+
+        stabilityElement.textContent =
+            "BERAT BELUM STABIL";
+
+        stabilityElement.style.color =
+            "#fbbf24";
+
+        saveButton.disabled = true;
+
+    }
+
+}
+
+// ==========================================
+// TARE / NOLKAN
+// FIRMWARE ESP32 MENERIMA HURUF "t"
+// ==========================================
+
+async function tareScale() {
+
+    try {
+
+        if (!commandCharacteristic) {
+            alert("Timbangan belum terhubung.");
+            return;
+        }
+
+        tareButton.disabled = true;
+
+        stabilityElement.textContent =
+            "MEMPROSES TARE...";
+
+        const encoder = new TextEncoder();
+
+        await commandCharacteristic.writeValue(
+            encoder.encode("t")
+        );
+
+    } catch (error) {
+
+        alert("Gagal melakukan TARE:\n" + error.message);
+
+    } finally {
+
+        if (bleDevice && bleDevice.gatt.connected) {
+            tareButton.disabled = false;
+        }
+
+    }
+
+}
+
+// ==========================================
+// SIMPAN BERAT
+// ==========================================
+
+function saveWeight() {
+
+    if (!hasWeightData || !stable) {
+
+        alert("Berat belum stabil.");
+
+        return;
+    }
+
+    const record = {
+
+        weight: currentWeight.toFixed(1),
+
+        date: new Date().toLocaleDateString("id-ID"),
+
+        time: new Date().toLocaleTimeString("id-ID")
+
+    };
+
+    let history = getHistory();
+
+    history.unshift(record);
+
+    // Maksimal 1000 data
+    history = history.slice(0, 1000);
+
+    localStorage.setItem(
+        "timbangan_history",
+        JSON.stringify(history)
+    );
+
+    loadHistory();
+
+    stabilityElement.textContent =
+        "DATA BERHASIL DISIMPAN";
+
+}
+
+// ==========================================
+// MEMBACA RIWAYAT
+// ==========================================
+
+function getHistory() {
+
+    try {
+
+        return JSON.parse(
+            localStorage.getItem("timbangan_history") || "[]"
+        );
+
+    } catch (error) {
+
+        return [];
+
+    }
+
+}
+
+// ==========================================
+// MENAMPILKAN RIWAYAT
+// ==========================================
+
+function loadHistory() {
+
+    const historyElement =
+        document.getElementById("history");
+
+    const history = getHistory();
+
+    if (history.length === 0) {
+
+        historyElement.innerHTML =
+            `<p style="color:#94a3b8;text-align:center">
+                Belum ada data penimbangan.
+            </p>`;
+
+        return;
+    }
+
+    historyElement.innerHTML = "";
+
+    history.forEach(function(item, index) {
+
+        const row = document.createElement("div");
+
+        row.className = "history-item";
+
+        const left = document.createElement("div");
+
+        const title = document.createElement("strong");
+
+        title.textContent = (index + 1) + ". " +
+            item.weight + " gram";
+
+        const detail = document.createElement("br");
+
+        const small = document.createElement("small");
+
+        small.textContent = item.date + " " + item.time;
+
+        left.append(title, detail, small);
+
+        const right = document.createElement("div");
+
+        right.textContent = "✓";
+
+        right.style.color = "#16a34a";
+
+        row.append(left, right);
+
+        historyElement.appendChild(row);
+
+    });
+
+}
+
+// ==========================================
+// HAPUS RIWAYAT
+// ==========================================
+
+function clearHistory() {
+
+    if (!confirm("Yakin ingin menghapus seluruh riwayat?")) {
+        return;
+    }
+
+    localStorage.removeItem("timbangan_history");
+
+    loadHistory();
+
+}
+
+// ==========================================
+// DISCONNECT
+// ==========================================
+
+function disconnectScale() {
+
+    if (bleDevice && bleDevice.gatt.connected) {
+
+        bleDevice.gatt.disconnect();
+
+    } else {
+
+        onDisconnected();
+
+    }
+
+}
+
+// ==========================================
+// KETIKA ESP32 TERPUTUS
+// ==========================================
+
+function onDisconnected() {
+
+    connectionStatus.textContent =
+        "Terputus";
+
+    stabilityElement.textContent =
+        "KONEKSI TERPUTUS";
+
+    stabilityElement.style.color =
+        "#fbbf24";
+
+    connectButton.disabled = false;
+
+    connectButton.textContent =
+        "HUBUNGKAN TIMBANGAN";
+
+    tareButton.disabled = true;
+
+    disconnectButton.disabled = true;
+
+    saveButton.disabled = true;
+
+    weightCharacteristic = null;
+
+    commandCharacteristic = null;
+
+    bleServer = null;
+
+    hasWeightData = false;
+
+    stable = false;
+
+    weightSamples = [];
+
+    receiveBuffer = "";
+
+}
+
+</script>
+
+</body>
+</html>
